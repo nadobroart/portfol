@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Анастасия — Интер-дизайнер / AI</title>
+<meta name="description" content="Интер-дизайнер, AI-креатор, промт-инженер. Видео-фон, лента работ, «Обо мне» с альбомом выставок и NFT.">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000; --text:#e9eaec; --muted:#9da0a6; --edge:#171717;
+    --max:1300px; --radius:16px; --fade:550ms;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0; background:var(--bg); color:var(--text);
+       font-family:Inter,system-ui,-apple-system,Arial,sans-serif}
+
+  /* типографика */
+  h1,h2{font-family:"Space Grotesk",Inter,Arial,sans-serif}
+  h1{font-weight:700; letter-spacing:-.02em; line-height:.95; color:#fff;
+     font-size:clamp(34px,8vw,112px); margin:0 0 10px}
+  h2{font-weight:700; font-size:clamp(22px,3.2vw,36px); margin:0 0 12px}
+  p{margin:0 0 10px; color:#d8dbe1}
+
+  /* всегда видимое мини-меню снизу слева */
+  .minimenu{
+    position:fixed; left:14px; bottom:14px; z-index:30;
+    display:flex; flex-direction:column; gap:6px;
+    font-size:12px; letter-spacing:.08em;
+    background:rgba(0,0,0,.5); backdrop-filter:blur(6px);
+    padding:8px 10px; border-radius:10px; border:1px solid #111;
+  }
+  .minimenu a{color:#cfcfd4; text-decoration:none}
+
+  /* ===== HERO (видео + 1-я надпись) ===== */
+  .hero{position:relative; height:100vh; overflow:hidden}
+  .hero video{
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    filter:brightness(.5) contrast(1.05);
+    transition:transform .9s ease, opacity .9s ease;
+  }
+  .hero.wipe video{ transform: translateY(-40%); opacity:0; pointer-events:none; }
+  .hero__overlay{position:absolute; inset:0; background:rgba(0,0,0,.35)}
+  .hero__inner{position:relative; z-index:2; height:100%; display:grid; place-items:center; text-align:center; padding:0 24px}
+  .hero__title{opacity:0; transform:translateY(14px); transition:opacity var(--fade) ease, transform var(--fade) ease}
+  .hero.loaded .hero__title{opacity:1; transform:none}
+  .scroll-indicator{position:absolute; left:50%; bottom:24px; transform:translateX(-50%); color:var(--muted); font-size:12px; letter-spacing:.12em; opacity:.8}
+
+  /* ===== 2-я надпись ===== */
+  .intro{min-height:60vh; display:grid; place-items:center; padding:12vh 24px 16vh}
+  .intro__text{
+    text-align:center; max-width:1100px; line-height:1.15;
+    font-family:"Space Grotesk",Inter,Arial,sans-serif; font-weight:700;
+    font-size:clamp(18px,3.2vw,40px);
+    opacity:0; transform:translateY(18px); transition:opacity var(--fade) ease, transform var(--fade) ease
+  }
+  .intro.show .intro__text{opacity:1; transform:none}
+
+  /* ===== Лента работ (адаптивные форматы) ===== */
+  .album{border-top:1px solid var(--edge); padding:40px 0 80px}
+  .album__head{display:flex; justify-content:space-between; align-items:center;
+    padding:0 24px; max-width:var(--max); margin:0 auto 10px; color:var(--muted); font-size:12px; letter-spacing:.1em}
+  .frames{position:relative; max-width:var(--max); margin:0 auto; padding:0 24px; display:grid; gap:28px}
+  .frame{
+    position:relative; border:1px solid var(--edge); border-radius:var(--radius); overflow:hidden; background:#0b0b0b;
+    transform: translateY(24px); opacity:0;
+    transition: transform .7s ease, opacity .7s ease, box-shadow .5s ease;
+  }
+  .frame.appear{ transform:translateY(0); opacity:1 }
+  .frame img{display:block; width:100%; height:auto; object-fit:contain; background:#000}
+  .frame .cap{position:absolute; left:14px; bottom:12px; padding:6px 10px; font-size:12px; color:#d7d9dd; background:rgba(0,0,0,.35); border-radius:8px; backdrop-filter: blur(3px)}
+  .frame:hover{ box-shadow:0 30px 80px rgba(0,0,0,.35) }
+
+  /* ===== СТРАНИЦА «ОБО МНЕ» ===== */
+  .page{display:none}
+  .page.active{display:block}
+  .about{padding:64px 24px 110px; max-width:var(--max); margin:0 auto}
+  .about-hero{display:grid; grid-template-columns: 1fr 1fr; gap:28px; align-items:start}
+  .about-photo{width:100%; aspect-ratio:3/4; object-fit:cover; background:#0b0b0b; border:1px solid var(--edge); border-radius:12px}
+  /* анимация выезда текста снизу */
+  .about-intro{padding-top:min(28vh, 55%); opacity:0; transform:translateY(30px); transition:opacity 0.7s ease, transform 0.7s ease}
+  .about-intro.show{opacity:1; transform:translateY(0)}
+  .about-exhibits{display:grid; grid-template-columns: 1fr 1fr; gap:28px; margin-top:40px}
+  .thumbs{display:grid; gap:12px}
+  .thumb{position:relative; border:1px solid var(--edge); border-radius:12px; overflow:hidden; background:#0b0b0b; cursor:pointer; transform:translateZ(0)}
+  .thumb img{width:100%; height:auto; display:block; object-fit:cover; transition: transform .35s ease}
+  .thumb:hover img{ transform:scale(1.04) }
+  .exhibit-text p{color:#d8dbe1}
+  .exhibit-text ul{margin:10px 0 0 18px; color:#cfcfd4}
+  @media (max-width: 980px){
+    .about-hero{grid-template-columns:1fr}
+    .about-intro{padding-top:18px}
+    .about-exhibits{grid-template-columns:1fr}
+  }
+
+  /* ===== СТРАНИЦА «КОНТАКТЫ» ===== */
+  .contact{padding:64px 24px 110px; max-width:900px; margin:0 auto}
+  .contacts{display:grid; gap:12px; margin-top:12px}
+  .contacts a{display:block; padding:14px; border:1px solid #1a1a1a; border-radius:8px; text-align:center; background:#0b0b0b; color:#e9eaec}
+  .contact-slogan{margin-top:24px; text-align:center; color:#cfd1d6}
+
+  /* Лайтбокс-альбом */
+  .lightbox{position:fixed; inset:0; display:none; place-items:center; background:rgba(0,0,0,.86); z-index:100}
+  .lightbox.open{display:grid}
+  .lb-inner{position:relative; width:min(92vw, 1200px)}
+  .lb-img{width:100%; background:#111; border:1px solid #1a1a1a; border-radius:14px; object-fit:contain}
+  .lb-cap{margin-top:8px; color:#cfd1d6; text-align:center; font-size:14px}
+  .lb-prev,.lb-next,.lb-close{
+    position:absolute; top:50%; transform:translateY(-50%);
+    background:rgba(0,0,0,.4); color:#fff; border:1px solid #2a2a2a;
+    padding:10px 12px; border-radius:10px; cursor:pointer;
+  }
+  .lb-prev{left:-6px} .lb-next{right:-6px}
+  .lb-close{top:-46px; right:0; transform:none}
+  .lb-hint{position:absolute; bottom:-32px; left:50%; transform:translateX(-50%); color:#8f9096; font-size:12px}
+
+  /* футер */
+  .foot{padding:30px 24px; border-top:1px solid var(--edge); color:#8c8d91; text-align:center; font-size:12px}
+</style>
+</head>
+<body>
+
+<!-- ===== ГЛАВНАЯ: видео + надписи + кадры ===== -->
+<section class="hero" id="hero">
+  <video id="bg" autoplay muted loop playsinline>
+    <source src="bg.mp4" type="video/mp4">
+  </video>
+  <div class="hero__overlay" aria-hidden="true"></div>
+  <div class="hero__inner">
+    <h1 class="hero__title">Диллер киношной эстетики</h1>
+  </div>
+  <div class="scroll-indicator">SCROLL</div>
+</section>
+
+<section class="intro" id="intro">
+  <div class="intro__text">Анастасия — интер-дизайнер, ии-креатор, промт-инженер и любительница эдакого</div>
+</section>
+
+<section class="album" id="album">
+  <div class="album__head"><span>КАДРЫ</span><span>листай вниз</span></div>
+  <div class="frames" id="frames">
+    <figure class="frame"><img class="f" src="frame1.jpg" alt="Кадр 1"><figcaption class="cap">Сцена 1</figcaption></figure>
+    <figure class="frame"><img class="f" src="frame2.jpg" alt="Кадр 2"><figcaption class="cap">Сцена 2</figcaption></figure>
+    <figure class="frame"><img class="f" src="frame3.jpg" alt="Кадр 3"><figcaption class="cap">Сцена 3</figcaption></figure>
+    <figure class="frame"><img class="f" src="frame4.jpg" alt="Кадр 4"><figcaption class="cap">Сцена 4</figcaption></figure>
+    <figure class="frame"><img class="f" src="frame5.jpg" alt="Кадр 5"><figcaption class="cap">Сцена 5</figcaption></figure>
+  </div>
+</section>
+
+<!-- всегда видимое мини-меню снизу слева -->
+<nav class="minimenu" aria-label="Мини-меню">
+  <a href="#/about">обо мне</a>
+  <a href="#/contact">контакты</a>
+  <a href="#/">главная</a>
+</nav>
+
+<!-- ===== СТРАНИЦА «ОБО МНЕ» ===== -->
+<section id="about" class="page about" data-route="/about">
+  <div class="about-hero">
+    <img class="about-photo" src="portrait.jpg" alt="Портрет Анастасии">
+    <div class="about-intro">
+      <h2>Обо мне</h2>
+      <p>Привет, я Анастасия 👋 Я создаю визуальные истории с помощью ИИ и привычных графических инструментов, соединяя эстетику, технологии и атмосферу. Мой путь начался с классического дизайна и digital-арта, выставок в Дубае, Нью-Йорке, Японии и Европе. Сегодня мой фокус - новые форматы в ИИ-креативе: fashion-визуалы, 3D-аватары, клипы и проекты с ярким сторителлингом для брендов.</p>
+      <p>Для меня важно, чтобы каждая работа была не просто картинкой или видео, а чем-то, что вызывает эмоции и запоминается. Я люблю эксперименты, ценю детали и верю, что технологии могут усиливать творчество, а не подменять его. Именно это я и делаю в своих проектах.</p>
+    </div>
+  </div>
+
+  <div class="about-exhibits">
+    <div class="thumbs" id="thumbs">
+      <div class="thumb" data-idx="0"><img src="nft1.jpg" alt="Работа 1"></div>
+      <div class="thumb" data-idx="1"><img src="nft2.jpg" alt="Работа 2"></div>
+      <div class="thumb" data-idx="2"><img src="nft3.jpg" alt="Работа 3"></div>
+    </div>
+    <div class="exhibit-text">
+      <h2>Путь и выставки</h2>
+      <p>Несколько лет строю визуальные миры с упором на атмосферу и ощутимую фактуру кадра. Выставлялась в Дубае, Нью-Йорке, Бали, Японии, Португалии. Работаю с брендами и артистами, собираю кампании без тяжёлой офлайн-съёмки.</p>
+      <ul>
+        <li>AI-контент: fashion, продуктовые сцены, нейро-портреты</li>
+        <li>Продающие рилсы и клипы: идея → визуал → монтаж → звук</li>
+        <li>NFT-опыт, международные показы</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ===== СТРАНИЦА «КОНТАКТЫ» ===== -->
+<section id="contact" class="page contact" data-route="/contact">
+  <h2>Контакты</h2>
+  <div class="contacts">
+    <a href="https://www.instagram.com/imnotdiller" target="_blank" rel="noopener">Instagram @imnotdiller</a>
+    <a href="https://www.instagram.com/nadobroart_neuro" target="_blank" rel="noopener">Instagram @nadobroart_neuro</a>
+    <a href="https://t.me/nadobroart_neuro" target="_blank" rel="noopener">Telegram группа @nadobroart_neuro</a>
+    <a href="mailto:nadobroart@gmail.com">nadobroart@gmail.com</a>
+  </div>
+  <p class="contact-slogan">свяжитесь со мной, создадим историю вашего бренда вместе</p>
+</section>
+
+<!-- лайтбокс-альбом -->
+<div class="lightbox" id="lightbox">
+  <div class="lb-inner">
+    <button class="lb-close" id="lbClose" aria-label="Закрыть">×</button>
+    <button class="lb-prev" id="lbPrev" aria-label="Назад">‹</button>
+    <img class="lb-img" id="lbImg" src="" alt="">
+    <button class="lb-next" id="lbNext" aria-label="Вперёд">›</button>
+    <div class="lb-cap" id="lbCap"></div>
+    <div class="lb-hint">Двойной клик — закрыть</div>
+  </div>
+</div>
+
+<footer class="foot">
+  <small>© <span id="year"></span> Анастасия</small>
+</footer>
+
+<script>
+  // 1) Появление 1-й надписи
+  const hero = document.getElementById('hero');
+  const bg = document.getElementById('bg');
+  function showHeroTitle(){ hero.classList.add('loaded'); }
+  if (bg) { bg.oncanplay = showHeroTitle; setTimeout(showHeroTitle, 800); }
+
+  // 2) Появление 2-й надписи
+  const intro = document.getElementById('intro');
+  const io = new IntersectionObserver((es)=>{ es.forEach(e=>{ if(e.isIntersecting){ intro.classList.add('show'); } }); }, {threshold:.25});
+  io.observe(intro);
+
+  // 3) «Смахивание» видео при входе в альбом
+  const album = document.getElementById('album');
+  const io2 = new IntersectionObserver((es)=>{ es.forEach(e=>{ if(e.isIntersecting){ hero.classList.add('wipe'); } }); }, {threshold:.15});
+  io2.observe(album);
+
+  // 4) Вылет кадров (и параллакс — ниже)
+  const frames = [...document.querySelectorAll('.frame')];
+  const io3 = new IntersectionObserver((es)=>{
+    es.forEach(e=>{
+      if(e.isIntersecting){ e.target.classList.add('appear'); io3.unobserve(e.target); }
+    });
+  }, {threshold:.25});
+  frames.forEach(f => io3.observe(f));
+
+  // лёгкий параллакс по скроллу
+  function parallax(){
+    const center = window.innerHeight * .6;
+    frames.forEach(el=>{
+      const r = el.getBoundingClientRect();
+      const d = (r.top + r.height/2) - center;
+      el.style.setProperty('--shift', Math.round(d * -0.03));
+    });
+  }
+  window.addEventListener('scroll', parallax, {passive:true});
+  window.addEventListener('resize', parallax);
+  parallax();
+
+  // 5) SPA-роутер: #/, #/about, #/contact
+  const pages = [...document.querySelectorAll('.page')];
+  const routes = {}; pages.forEach(p => routes[p.dataset.route] = p);
+  function show(route){
+    pages.forEach(p => p.classList.remove('active'));
+    (routes[route] || null)?.classList.add('active');
+    window.scrollTo({top:0, behavior:'smooth'});
+    animateAbout(); // триггерим анимацию «Обо мне» при переключении
+  }
+  function parseHash(){
+    const h = location.hash.replace('#','');
+    if(!h || h === '/') return '/';
+    return h.startsWith('/') ? h : '/';
+  }
+  window.addEventListener('hashchange', ()=> show(parseHash()));
+  show(parseHash() || '/');
+
+  // 6) Анимация выезда текста «Обо мне»
+  const aboutSection = document.getElementById('about');
+  const aboutIntro = aboutSection?.querySelector('.about-intro');
+  function animateAbout(){
+    if (!aboutSection || !aboutIntro) return;
+    if (aboutSection.classList.contains('active')) {
+      setTimeout(()=> aboutIntro.classList.add('show'), 150);
+    } else {
+      aboutIntro.classList.remove('show');
+    }
+  }
+  document.addEventListener('DOMContentLoaded', animateAbout);
+
+  // 7) Лайтбокс-альбом (три миниатюры слева)
+  const thumbs = document.getElementById('thumbs');
+  const lb = document.getElementById('lightbox');
+  const lbImg = document.getElementById('lbImg');
+  const lbCap = document.getElementById('lbCap');
+  const lbPrev = document.getElementById('lbPrev');
+  const lbNext = document.getElementById('lbNext');
+  const lbClose = document.getElementById('lbClose');
+
+  const gallery = [
+    {src:'nft1.jpg', cap:'Работа 1 — описание/серия/год'},
+    {src:'nft2.jpg', cap:'Работа 2 — описание/серия/год'},
+    {src:'nft3.jpg', cap:'Работа 3 — описание/серия/год'}
+  ];
+  let gi = 0;
+
+  function openLB(i=0){ gi=i; renderLB(); lb.classList.add('open'); }
+  function closeLB(){ lb.classList.remove('open'); }
+  function prevLB(){ gi=(gi-1+gallery.length)%gallery.length; renderLB(); }
+  function nextLB(){ gi=(gi+1)%gallery.length; renderLB(); }
+  function renderLB(){ lbImg.src = gallery[gi].src; lbCap.textContent = gallery[gi].cap; }
+
+  thumbs?.addEventListener('click', (e)=>{
+    const t = e.target.closest('.thumb'); if(!t) return;
+    openLB(Number(t.dataset.idx||0));
+  });
+  lbPrev.addEventListener('click', prevLB);
+  lbNext.addEventListener('click', nextLB);
+  lbClose.addEventListener('click', closeLB);
+  lb.addEventListener('dblclick', closeLB);
+  document.addEventListener('keydown', (e)=>{
+    if(!lb.classList.contains('open')) return;
+    if(e.key==='Escape') closeLB();
+    if(e.key==='ArrowLeft') prevLB();
+    if(e.key==='ArrowRight') nextLB();
+  });
+
+  // 8) Плейсхолдеры, если файлов пока нет
+  function ph(el, name){
+    const d = document.createElement('div');
+    d.style.display='grid'; d.style.placeItems='center';
+    d.style.minHeight='40vh'; d.style.background='linear-gradient(180deg,#0a0a0a,#111)';
+    d.style.color='#777'; d.style.fontSize='12px';
+    d.textContent = 'Добавьте '+name;
+    el.replaceWith(d);
+  }
+  document.querySelectorAll('img.f').forEach(img=>{
+    img.addEventListener('error', ()=> ph(img, img.getAttribute('src')), {once:true});
+  });
+  const portrait = document.querySelector('.about-photo');
+  portrait?.addEventListener('error', ()=> ph(portrait, 'portrait.jpg'), {once:true});
+  document.querySelectorAll('.thumb img').forEach(img=>{
+    img.addEventListener('error', ()=> ph(img, img.getAttribute('src')), {once:true});
+  });
+
+  // 9) Год в футере
+  document.getElementById('year').textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
